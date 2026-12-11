@@ -38,10 +38,11 @@ Inputs
   outside the Public Root or the Service refuses to start.
 
 Policy
-  The default Content Security Policy blocks scripts and external resources.
-  --content-security-policy replaces the whole policy. Health is
-  GET /__pages/healthz. A missing tokens file starts read-only; run
-  pages generate-token to enable remote Uploads.
+  The Service sets no Content Security Policy: it serves a Page as written,
+  including its scripts and the resources it loads. --content-security-policy
+  sets one header for every response. Health is GET /__pages/healthz. A
+  missing tokens file starts read-only; run pages generate-token to enable
+  remote Uploads.
 
 Reload
   SIGHUP reloads the tokens file and the certificate pair independently.
@@ -62,7 +63,7 @@ func runServe(args []string, runtime commandRuntime) int {
 	maxUploadBytes := flags.Int64("max-upload-bytes", defaultUploadLimit, "maximum upload size in bytes")
 	tlsCert := flags.String("tls-cert", runtime.environment("PAGES_TLS_CERT"), "PEM certificate chain; requires --tls-key")
 	tlsKey := flags.String("tls-key", runtime.environment("PAGES_TLS_KEY"), "PEM private key; requires --tls-cert")
-	contentSecurityPolicy := flags.String("content-security-policy", runtime.environment("PAGES_CSP"), "replace the reference Content Security Policy")
+	contentSecurityPolicy := flags.String("content-security-policy", runtime.environment("PAGES_CSP"), "set a Content Security Policy header for every response (default: none)")
 	if status, ok := parseFlags(flags, args, runtime.stdout, runtime.stderr); !ok {
 		return status
 	}
@@ -134,21 +135,15 @@ func runServe(args []string, runtime commandRuntime) int {
 	tlsEnabled := certificateInput != ""
 
 	cspInput := *contentSecurityPolicy
-	if flagWasSet(flags, "content-security-policy") && cspInput == "" {
-		fmt.Fprintln(runtime.stderr, "pages serve: --content-security-policy must not be empty")
-		return 2
-	}
 	if cspInput != "" {
 		if err := validateContentSecurityPolicy(cspInput); err != nil {
 			fmt.Fprintf(runtime.stderr, "pages serve: %v\n", err)
 			return 2
 		}
 	}
-	cspState := "default"
+	cspState := "none"
 	if cspInput != "" {
-		cspState = "custom"
-	} else {
-		cspInput = pages.DefaultContentSecurityPolicy
+		cspState = "set"
 	}
 
 	if *tokensFile == "" {

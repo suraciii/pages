@@ -47,9 +47,6 @@ func validateListenAddress(address string) (bool, error) {
 }
 
 func validateContentSecurityPolicy(value string) error {
-	if value == "" {
-		return errors.New("content security policy must not be empty")
-	}
 	if strings.ContainsAny(value, "\r\n") {
 		return errors.New("content security policy must be one line")
 	}

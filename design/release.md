@@ -50,7 +50,7 @@ Before a tag is created, all of these conditions must hold for one commit on
 - The Dockerfile builds successfully. The build must not push an image.
 - Local Publish and the self-hosted Service deployment acceptance check pass.
   A Publish in remote mode through a loopback listener returns a Page with
-  `200`, `/.pages/*` returns `404`, the reference security headers are
+  `200`, `/.pages/*` returns `404`, the security headers are
   present, and `GET /__pages/healthz` returns `200`. A TLS listener with a
   test certificate serves the same Page under `https`. A no-token Service
   starts read-only: local mode still works and a remote Upload returns `401`.

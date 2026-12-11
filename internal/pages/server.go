@@ -49,9 +49,6 @@ func NewServer(config ServerConfig) (*Server, error) {
 		return nil, err
 	}
 	contentSecurityPolicy := config.ContentSecurityPolicy
-	if contentSecurityPolicy == "" {
-		contentSecurityPolicy = DefaultContentSecurityPolicy
-	}
 	if strings.ContainsAny(contentSecurityPolicy, "\r\n") {
 		return nil, errors.New("content security policy must be one line")
 	}

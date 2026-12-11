@@ -12,8 +12,8 @@ One Service process owns one Public Root and one listener:
 - Readers use `GET` and `HEAD` for Pages, Page assets, the Page Index, the
   Page Record, and health.
 - Publishers use `POST` with a Token to replace one Page.
-- The Service sends the security headers and applies the Content Security
-  Policy. There is no second server to configure.
+- The Service sends the security headers and applies a Content Security Policy
+  only when the deployment sets one. There is no second server to configure.
 - The Service can terminate TLS itself from a certificate and key file, or a
   proxy can terminate TLS and forward to a loopback listener.
 
@@ -204,34 +204,34 @@ does not list directories.
 Every response carries these headers:
 
 ```text literal
-Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 X-Content-Type-Options: nosniff
 Referrer-Policy: no-referrer
-X-Frame-Options: DENY
 Cache-Control: no-store
 ```
 
-The default policy blocks scripts and external resources. It allows inline and
-same-origin styles, same-origin images and fonts, and data-URI images and
-fonts, so the generated Page Index works without an exception. A Page that
-uses only same-origin styles, images, and fonts, and no script, renders under
-the default policy.
+The Service sets no Content Security Policy by default. A Page is the
+publisher's own artifact: its scripts, its styles, and the resources it loads
+are part of what was published. The Service does not decide what a Page may
+load, and it never executes Page content.
 
-To allow same-origin script files, replace the whole policy and add
-`script-src 'self'`:
+A deployment that restricts every Page sets the policy explicitly:
 
 ```text literal
---content-security-policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+--content-security-policy "default-src 'none'; style-src 'self' 'unsafe-inline'"
 ```
 
-An inline script needs `'unsafe-inline'` or a `sha256-` hash in the policy. The
-policy is global to the Service, so a hash binds the policy to one exact
-script and must be updated when that Page changes. Prefer a same-origin script
-file.
+The policy is global to the listener and applies to every Page, every
+Identity, and the generated Page Index on that Service. The Index uses an
+inline style, so every policy must allow inline style: the example keeps
+`style-src 'self' 'unsafe-inline'`. A Page that loads its own script file
+needs the policy to allow `'self'` scripts, and the example above blocks them.
 
-The Service owns these headers. A proxy must pass them through unchanged. A
-proxy that sets its own Content Security Policy takes ownership of script
-execution for every Page.
+The Service sets no `X-Frame-Options`: a Page is public and a proxy or an
+embedding site may put it in a frame.
+
+The Service owns the remaining headers. A proxy must pass them through
+unchanged. A proxy that sets its own Content Security Policy takes ownership
+of what every Page may load.
 
 `Cache-Control: no-store` follows from latest-only semantics: a Slug is
 replaced in place, so a cached copy would go stale after the next Publish.
@@ -263,6 +263,9 @@ The Service is intentionally small. It has:
 - no range requests or conditional responses;
 - no rate limit on Uploads; a Token and the upload byte limit are the controls;
 - no ACME client and no HTTP-to-HTTPS redirect;
-- no HSTS header.
+- no HSTS header;
+- no Content Security Policy by default; a deployment that hosts content it
+  does not trust sets `--content-security-policy`, or puts a proxy in front
+  that sets one.
 
 Place a proxy in front of the Service when one of these is required.

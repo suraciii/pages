@@ -8,8 +8,8 @@
   Public Root is the source of truth for current Pages.
 - Readers must not see a partially written Index. Index replacement must use
   the existing Public Root staging boundary.
-- The output must remain valid under the reference Content Security Policy and
-  must not execute Page-provided code.
+- The output must stay self-contained: an inline style, no script, and no
+  resource outside the Public Root. It must not execute Page-provided code.
 - A reader must be able to tell which Page was published most recently without
   reading a separate manifest. The Index shows the Published Time of each Page
   and uses the same value for the list order.

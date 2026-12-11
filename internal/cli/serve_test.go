@@ -65,7 +65,7 @@ func TestServeDefaultDestinationAndReadOnlyWarnings(t *testing.T) {
 		"max-upload-bytes=10485760",
 		"tokens=0",
 		"tls=off",
-		"csp=default",
+		"csp=none",
 		"test bind failure",
 	} {
 		if !strings.Contains(command.stderr.String(), want) {
@@ -173,14 +173,13 @@ func TestServeFlagsOverrideMalformedEnvironment(t *testing.T) {
 	if status != 1 || strings.Contains(command.stderr.String(), "PAGES_MAX_UPLOAD_BYTES") || strings.Contains(command.stderr.String(), "one line") {
 		t.Fatalf("status = %d, stderr = %q", status, command.stderr.String())
 	}
-	if !strings.Contains(command.stderr.String(), "csp=custom") {
-		t.Fatalf("custom CSP was not reported: %q", command.stderr.String())
+	if !strings.Contains(command.stderr.String(), "csp=set") {
+		t.Fatalf("configured CSP was not reported: %q", command.stderr.String())
 	}
 }
 
 func TestServeRejectsInvalidContentSecurityPolicy(t *testing.T) {
 	for name, value := range map[string]string{
-		"empty":      "",
 		"line break": "default-src 'none'\nscript-src *",
 		"carriage":   "default-src 'none'\rscript-src *",
 	} {
@@ -191,6 +190,21 @@ func TestServeRejectsInvalidContentSecurityPolicy(t *testing.T) {
 				t.Fatalf("status = %d, stderr = %q", status, command.stderr.String())
 			}
 		})
+	}
+}
+
+func TestServeAcceptsEmptyContentSecurityPolicy(t *testing.T) {
+	command := newTestCommand()
+	command.environment["PAGES_CSP"] = "default-src 'none'"
+	status := runServe([]string{
+		"--content-security-policy=",
+		"--tokens-file", "/missing/tokens.json",
+	}, command.runtime)
+	if status != 1 || !strings.Contains(command.stderr.String(), "test bind failure") {
+		t.Fatalf("status = %d, stderr = %q", status, command.stderr.String())
+	}
+	if !strings.Contains(command.stderr.String(), "csp=none") {
+		t.Fatalf("empty flag did not clear the environment policy: %q", command.stderr.String())
 	}
 }
 
@@ -388,7 +402,7 @@ func TestServeHelpDocumentsTheService(t *testing.T) {
 		"pages-public/",
 		"read-only",
 		"Contract: design/cli.md",
-		"revision 2026-11-18",
+		"revision 2026-12-11",
 	} {
 		if !strings.Contains(command.stdout.String(), want) {
 			t.Fatalf("stdout does not contain %q:\n%s", want, command.stdout.String())

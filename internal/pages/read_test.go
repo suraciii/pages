@@ -23,14 +23,18 @@ func readRequest(t *testing.T, server *Server, method, path string) *httptest.Re
 	return response
 }
 
+func assertHeaderAbsent(t *testing.T, header http.Header, name string) {
+	t.Helper()
+	if values, present := header[name]; present {
+		t.Fatalf("%s = %q, want no header", name, values)
+	}
+}
+
 func TestServerServesPageAssetsAndSecurityHeaders(t *testing.T) {
 	server, publicRoot := newTestServer(t, namedTestTokens("bumble", "secret-one"), 1024)
 	publishResponse := publishRequest(t, server, "overview", "bumble.secret-one", []byte("<!doctype html><h1>Overview</h1>"))
 	if publishResponse.Code != http.StatusNoContent {
 		t.Fatalf("publish status = %d", publishResponse.Code)
-	}
-	if got := publishResponse.Header().Get("Content-Security-Policy"); got != DefaultContentSecurityPolicy {
-		t.Fatalf("upload CSP = %q", got)
 	}
 	if err := server.fileSystem.WriteFile(filepath.Join(publicRoot, "@bumble", "overview", "app.js"), []byte("console.log(1)"), 0o644); err != nil {
 		t.Fatalf("write asset: %v", err)
@@ -48,16 +52,16 @@ func TestServerServesPageAssetsAndSecurityHeaders(t *testing.T) {
 		t.Fatalf("page content length = %q", got)
 	}
 	for header, want := range map[string]string{
-		"Content-Security-Policy": DefaultContentSecurityPolicy,
-		"X-Content-Type-Options":  "nosniff",
-		"Referrer-Policy":         "no-referrer",
-		"X-Frame-Options":         "DENY",
-		"Cache-Control":           "no-store",
+		"X-Content-Type-Options": "nosniff",
+		"Referrer-Policy":        "no-referrer",
+		"Cache-Control":          "no-store",
 	} {
 		if got := page.Header().Get(header); got != want {
 			t.Fatalf("%s = %q, want %q", header, got, want)
 		}
 	}
+	assertHeaderAbsent(t, page.Header(), "Content-Security-Policy")
+	assertHeaderAbsent(t, page.Header(), "X-Frame-Options")
 
 	asset := readRequest(t, server, http.MethodGet, "/@bumble/overview/app.js")
 	if asset.Code != http.StatusOK || asset.Body.String() != "console.log(1)" {
@@ -135,9 +139,6 @@ func TestServerServesRootIndexAndRedirectsDirectories(t *testing.T) {
 	if strings.Contains(redirect.Header().Get("Location"), "attacker.example") {
 		t.Fatalf("redirect used Host: %q", redirect.Header().Get("Location"))
 	}
-	if got := redirect.Header().Get("Content-Security-Policy"); got != DefaultContentSecurityPolicy {
-		t.Fatalf("redirect CSP = %q", got)
-	}
 	page := readRequest(t, server, http.MethodGet, "/healthz/")
 	if page.Code != http.StatusOK || page.Body.String() != "health page" {
 		t.Fatalf("health page status = %d body = %q", page.Code, page.Body.String())
@@ -164,9 +165,6 @@ func TestServerRejectsNonCanonicalAndDotPaths(t *testing.T) {
 			response := readRequest(t, server, http.MethodGet, path)
 			if response.Code != http.StatusNotFound {
 				t.Fatalf("status = %d, want %d", response.Code, http.StatusNotFound)
-			}
-			if got := response.Header().Get("Content-Security-Policy"); got != DefaultContentSecurityPolicy {
-				t.Fatalf("404 CSP = %q", got)
 			}
 		})
 	}
@@ -250,14 +248,16 @@ func TestServerReadRepresentation(t *testing.T) {
 	}
 }
 
-func TestServerHealthHeadHasSecurityHeaders(t *testing.T) {
+func TestServerHealthHeadCarriesNoContentPolicy(t *testing.T) {
 	server, _ := newTestServer(t, namedTestTokens("bumble", "secret-one"), 1024)
 	response := readRequest(t, server, http.MethodHead, "/__pages/healthz")
 	if response.Code != http.StatusOK || response.Body.Len() != 0 {
 		t.Fatalf("status = %d body = %q", response.Code, response.Body.String())
 	}
-	if got := response.Header().Get("Content-Security-Policy"); got != DefaultContentSecurityPolicy {
-		t.Fatalf("health CSP = %q", got)
+	assertHeaderAbsent(t, response.Header(), "Content-Security-Policy")
+	assertHeaderAbsent(t, response.Header(), "X-Frame-Options")
+	if got := response.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("health X-Content-Type-Options = %q", got)
 	}
 }
 
@@ -366,21 +366,34 @@ func TestServerRejectsMultilineContentSecurityPolicy(t *testing.T) {
 	}
 }
 
-func TestServerUsesCustomContentSecurityPolicy(t *testing.T) {
+func TestServerAppliesConfiguredContentSecurityPolicy(t *testing.T) {
+	const policy = "default-src 'none'; style-src 'self' 'unsafe-inline'"
 	fileSystem := filesystem.NewMemory("/workspace")
 	server, err := NewServer(ServerConfig{
 		PublicRoot:            "/public",
 		Tokens:                namedTestTokens("bumble", "secret-one"),
 		MaxUploadBytes:        1024,
-		ContentSecurityPolicy: "default-src 'none'; script-src 'self'",
+		ContentSecurityPolicy: policy,
 		FileSystem:            fileSystem,
 	})
 	if err != nil {
 		t.Fatalf("new server: %v", err)
 	}
-	response := readRequest(t, server, http.MethodGet, "/")
-	if got := response.Header().Get("Content-Security-Policy"); got != "default-src 'none'; script-src 'self'" {
-		t.Fatalf("CSP = %q", got)
+	if err := fileSystem.MkdirAll("/public/nested", 0o755); err != nil {
+		t.Fatalf("create nested directory: %v", err)
+	}
+	responses := map[string]*httptest.ResponseRecorder{
+		"page":                readRequest(t, server, http.MethodGet, "/"),
+		"redirect":            readRequest(t, server, http.MethodGet, "/nested"),
+		"missing":             readRequest(t, server, http.MethodGet, "/missing/"),
+		"health":              readRequest(t, server, http.MethodGet, "/__pages/healthz"),
+		"unauthorized upload": publishRequest(t, server, "report", "wrong", []byte("page")),
+	}
+	for name, response := range responses {
+		if got := response.Header().Values("Content-Security-Policy"); len(got) != 1 || got[0] != policy {
+			t.Fatalf("%s CSP = %q, want %q", name, got, policy)
+		}
+		assertHeaderAbsent(t, response.Header(), "X-Frame-Options")
 	}
 }
 
