@@ -12,7 +12,7 @@ import (
 // commandContractRevision names the command contract state the help notes
 // were checked against. Bump it when command grammar, defaults, or documented
 // behavior changes.
-const commandContractRevision = "2026-11-18"
+const commandContractRevision = "2026-12-11"
 
 func printUsage(writer io.Writer) {
 	fmt.Fprintln(writer, "pages publishes static HTML pages as a self-hosted service.")

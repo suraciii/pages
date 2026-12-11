@@ -12,7 +12,7 @@ show runnable examples and link here for the exact contract. It describes the
 command contract for the self-hosted Service. Compare `pages --version` before
 relying on a specific message or flag; `serve --help` and `publish --help`
 report the contract revision they were checked against. The current contract
-revision is `2026-11-18`.
+revision is `2026-12-11`.
 
 ## Design Drivers
 
@@ -91,7 +91,7 @@ gracefully.
 | --max-upload-bytes | PAGES_MAX_UPLOAD_BYTES | 10485760 | no |
 | --tls-cert | PAGES_TLS_CERT | none | with --tls-key |
 | --tls-key | PAGES_TLS_KEY | none | with --tls-cert |
-| --content-security-policy | PAGES_CSP | reference policy | no |
+| --content-security-policy | PAGES_CSP | none | no |
 
 The Destination must be a local path. It resolves to the Public Root.
 `serve` rejects an HTTP(S) URL or another URI with a usage error. When no
@@ -116,9 +116,10 @@ certificate chain and an unencrypted PEM private key. Setting only one is a
 usage error. A pair that does not load is a startup failure. TLS 1.2 is the
 minimum version. See [deployment.md](deployment.md#listener).
 
-`--content-security-policy` replaces the reference policy. The value must be
-one non-empty line without carriage return or line feed. The help states that
-the default blocks scripts; the exact policy is in
+`--content-security-policy` sets one header on every response. An empty value
+is the default and sends no policy. A value with a carriage return or line
+feed is a usage error. The policy is global to the Service; the exact effect
+and the reason for the empty default are in
 [deployment.md](deployment.md#headers).
 
 `--max-upload-bytes` must be a positive integer. It limits Upload bodies, not
@@ -130,10 +131,11 @@ Flags override environment variables; environment variables override
 defaults. `serve` reads no configuration file.
 
 An unset or empty environment variable is absent. A flag that is present is
-validated even when its value is empty: an empty `--listen`, `--tls-cert`,
-`--tls-key`, or `--content-security-policy`, and a non-positive
-`--max-upload-bytes`, are usage errors. An empty `--destination` keeps the
-`pages-public/` default; an empty `--config-dir` or `--tokens-file` is absent.
+validated even when its value is empty: an empty `--listen`, `--tls-cert`, or
+`--tls-key`, and a non-positive `--max-upload-bytes`, are usage errors. An
+empty `--destination` keeps the `pages-public/` default, an empty
+`--content-security-policy` sets no policy, and an empty `--config-dir` or
+`--tokens-file` is absent.
 A malformed environment value is a usage error; the command does not silently
 fall back.
 
@@ -207,7 +209,7 @@ described below.
 
 The startup line carries the listen address, Public Root, tokens file, upload
 byte limit, Token count (`tokens=<n>`), TLS state (`tls=on|off`), and CSP state
-(`csp=default|custom`). It never carries a Token.
+(`csp=none|set`). It never carries a Token.
 
 When TLS is off and the listener is non-loopback, one warning line precedes
 the startup line. It names the address and says that Tokens and Page content
@@ -472,7 +474,8 @@ definitions and the guidance the flags cannot express:
 - the default Public Root is `pages-public/` under the current directory;
 - direct TLS uses both certificate flags; a proxy keeps the loopback listener
   and forwards every method and path;
-- the default CSP blocks scripts, and the flag replaces the whole policy;
+- the Service sets no Content Security Policy, and the flag sets one for every
+  response;
 - the health path is `/__pages/healthz`;
 - the tokens file, certificate chain, and private key stay outside the Public
   Root, or the Service refuses to start;
@@ -523,7 +526,8 @@ pages publish --help
 
 Implemented. `serve` serves Reads and Uploads on one listener, defaults the
 Destination to `pages-public/`, starts read-only with no Tokens, validates
-listen and credential paths, supports file-based TLS and a CSP override,
-reloads Tokens and certificates on SIGHUP, and prints the startup contract.
+listen and credential paths, supports file-based TLS and an optional Content
+Security Policy, reloads Tokens and certificates on SIGHUP, and prints the
+startup contract.
 The root help and both subcommand help pages describe the self-hosted
 Service.

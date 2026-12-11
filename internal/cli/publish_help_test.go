@@ -48,7 +48,7 @@ func TestPublishHelpCarriesAgentGuidance(t *testing.T) {
 		"--identity",
 		// A pointer to the authoritative contract and the revision it covers.
 		"design/cli.md is the authoritative command contract",
-		"revision 2026-11-18",
+		"revision 2026-12-11",
 	} {
 		if !strings.Contains(help, want) {
 			t.Errorf("help is missing %q", want)

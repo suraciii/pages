@@ -76,8 +76,8 @@ pages serve
 - The tokens file, certificate chain, and private key must stay outside the
   Public Root. The Service resolves symbolic links and refuses to start when
   one is the Public Root or below it.
-- `--content-security-policy` replaces the reference policy. The value must be
-  one non-empty line. The default blocks scripts. See
+- `--content-security-policy` sets one Content Security Policy line on every
+  response. The default is no policy. See
   [deployment.md](deployment.md#headers).
 - `--tokens-file` and the certificate pair are reloaded on `SIGHUP`,
   independently. A failed reload keeps the previous value. Changing any other
@@ -96,7 +96,7 @@ read-only.
 `serve` writes no product output to stdout. Startup, warning, reload, and
 error logs go to stderr. The startup line carries the listener, Public Root,
 tokens file, upload limit, Token count (`tokens=<n>`), TLS state
-(`tls=on|off`), and CSP state (`csp=default|custom`). It never carries a Token.
+(`tls=on|off`), and CSP state (`csp=none|set`). It never carries a Token.
 When no Tokens load, a warning says that remote Uploads are disabled.
 
 At startup the Service creates the Public Root and logs the resolved

@@ -210,7 +210,7 @@ rejects the request with `404` when any rule fails:
 
 ### Headers
 
-Every response carries the reference security headers in
+Every response carries the security headers in
 [deployment.md](deployment.md#headers). This includes `404`, `405`, redirects,
 health, and Upload responses. The headers have one owner: the Service. A
 deployment that uses a proxy must not strip or replace them.
@@ -338,5 +338,5 @@ normal operation is preserved by the renames.
 ## Status
 
 Implemented. The Service serves Reads and Uploads on one listener, supports
-optional file-based TLS and a Content Security Policy, and answers
+optional file-based TLS and an optional Content Security Policy, and answers
 `/__pages/healthz`.

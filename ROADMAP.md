@@ -21,11 +21,11 @@ truth for what is done and what is next.
   [docs/publishing.md](docs/publishing.md).
 - Self-hosted Service: `pages serve` is the only public listener. It serves
   Pages, the Page Index, and the Page Record; keeps Uploads authenticated;
-  sends the reference security headers with a Content Security Policy
-  override; supports file-based TLS with independent token and certificate
-  reload on `SIGHUP`; starts read-only when no tokens are present; and answers
-  `GET /__pages/healthz` and `HEAD /__pages/healthz`. The static-host read
-  path is not part of the product.
+  serves each Page as written and sets no Content Security Policy unless the
+  deployment sets one; supports file-based TLS with independent token and
+  certificate reload on `SIGHUP`; starts read-only when no tokens are present;
+  and answers `GET /__pages/healthz` and `HEAD /__pages/healthz`. The
+  static-host read path is not part of the product.
 - The pages program supports Linux, macOS, and Windows.
 - The Go module is `github.com/suraciii/pages`.
 - Page Index: generated root and Named Identity navigation pages are refreshed

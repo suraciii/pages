@@ -13,9 +13,10 @@ existing network edge.
 - TLS must be available without an external dependency. The Service accepts a
   certificate and key file. A trusted proxy may terminate TLS instead. pages
   does not implement ACME.
-- Public Pages come from agents and are untrusted. The Service sends the
-  reference security headers. The default Content Security Policy blocks
-  scripts. The operator decides whether to relax it.
+- A Page is the publisher's own artifact. A read carries no cookie, session,
+  or ambient credential, and an Upload needs an explicit Token that a Page
+  does not have, so a Page cannot reach authority it does not already have.
+  The Service contains the Upload path, not the Page.
 - Uploads carry secrets. The default listener is loopback. A public listener
   should use TLS. Plaintext is allowed only behind a trusted TLS terminator.
 - Deployment owns certificate issuance, process supervision, and backups.
@@ -69,26 +70,31 @@ The Publisher then uses the prefixed URL as its Destination.
 
 ## Headers
 
-Every response carries the reference security headers defined in the product
+Every response carries the security headers defined in the product
 contract at [../docs/deployment.md](../docs/deployment.md#headers). This
 includes `404`, `405`, redirects, health, and Upload responses.
 
-The default policy blocks all scripts and every external resource. It allows
-the inline style that the generated Page Index needs, same-origin styles,
-images, and fonts, and data: images and fonts. A Page that uses only
-same-origin styles, images, and fonts, and no script, renders under the
-default policy.
+The Service sets no Content Security Policy because the origin holds no
+authority for a Page to reach: a read carries no cookie or session, and an
+Upload needs an explicit Token that a Page does not have. A policy would not
+contain a hostile Page; it would only break the Pages publishers write,
+including a Page that loads a font or a chart library from a CDN. A
+deployment that puts a proxy in front of the Service to add credentials, or
+that serves another application on the same origin, must set the policy or
+let that edge set it.
 
-`--content-security-policy` or `PAGES_CSP` replaces the whole policy. The value
-must be one non-empty line without carriage return or line feed. The product
-contract shows the reference policy and the same-origin script variant. The
-policy is global to the Service, so an inline-script hash binds the policy to
-one exact script and must be updated when that Page changes. Prefer a
-same-origin script file.
+`--content-security-policy` or `PAGES_CSP` sets one policy line on every
+response. The value must be one line without carriage return or line feed. An
+empty value is the default and sends no header. The policy is global to the
+Service, so it binds every Page on the listener. The product contract shows a
+restrictive value and its effect on the generated Page Index.
 
-The Service owns the headers. A proxy must pass them through unchanged. A
-proxy that sets its own Content Security Policy takes ownership of script
-execution for every Page.
+The Service sets no `X-Frame-Options`. A Page is public, and an embedding site
+or a proxy may put it in a frame.
+
+The Service owns the remaining headers. A proxy must pass them through
+unchanged. A proxy that sets its own Content Security Policy takes ownership
+of what every Page may load.
 
 `Cache-Control: no-store` follows from latest-only semantics: a Slug is
 replaced in place, so a cached copy would go stale after the next Publish.
@@ -241,5 +247,5 @@ places a proxy in front of it:
 ## Status
 
 Implemented. The Service is the only public listener, supports direct
-file-based TLS with reload, sends the reference security headers, and starts
-read-only when the tokens file is missing or empty.
+file-based TLS with reload, sends the security headers, and starts read-only
+when the tokens file is missing or empty.

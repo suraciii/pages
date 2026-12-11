@@ -12,20 +12,18 @@ import (
 	"unicode/utf8"
 )
 
-const (
-	healthPath = "/__pages/healthz"
+const healthPath = "/__pages/healthz"
 
-	// DefaultContentSecurityPolicy blocks scripts and external resources. It
-	// allows the inline style of the generated Page Index and same-origin or
-	// data images, fonts, and styles.
-	DefaultContentSecurityPolicy = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-)
-
+// setSecurityHeaders adds the headers the Service owns. It sets a Content
+// Security Policy only when the deployment configured one: the Service serves
+// a Page exactly as its author wrote it, and a Page is the author's artifact,
+// not untrusted input to an application on the same origin.
 func (server *Server) setSecurityHeaders(writer http.ResponseWriter) {
-	writer.Header().Set("Content-Security-Policy", server.contentSecurityPolicy)
+	if server.contentSecurityPolicy != "" {
+		writer.Header().Set("Content-Security-Policy", server.contentSecurityPolicy)
+	}
 	writer.Header().Set("X-Content-Type-Options", "nosniff")
 	writer.Header().Set("Referrer-Policy", "no-referrer")
-	writer.Header().Set("X-Frame-Options", "DENY")
 	writer.Header().Set("Cache-Control", "no-store")
 }
 

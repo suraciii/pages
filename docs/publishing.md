@@ -165,8 +165,9 @@ next startup refresh of `pages serve` repairs a mixed Page Index.
 - A Token publishes only inside its Default or Named Identity scope.
 - Publish takes its input from a file. It does not read stdin, because a zip
   Upload needs a reader that supports random access.
-- A Page may contain scripts, stylesheets, images, and data files. pages
-  never executes them. The Service sets the Content Security Policy on every
-  response. The default policy blocks scripts. An operator replaces it with
-  `--content-security-policy`; the policy is part of the published result.
+- A Page may contain scripts, stylesheets, images, and data files, and it may
+  load a resource from another site. pages never executes Page content. The
+  Service serves a Page as written. A deployment that sets
+  `--content-security-policy` restricts what every Page may load, and that
+  policy is part of the published result.
 - The Page Index and the Page Record that pages generates contain no scripts.

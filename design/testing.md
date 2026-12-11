@@ -29,9 +29,11 @@ start a process, or use an external service.
 - Confinement tests use an injected file-system implementation that reports a
   symlink component or a special file; the Service must return `404` without
   serving the target. A Read must not change the Public Root.
-- Header tests assert the reference security headers on `200`, `301`, `404`,
-  `405`, health, and Upload responses. A CSP override replaces the policy
-  exactly; an empty value and a value with a line break are usage errors.
+- Header tests assert the security headers on `200`, `301`, `404`, `405`,
+  health, and Upload responses, and assert that a default response carries no
+  Content Security Policy and no `X-Frame-Options`. A configured policy
+  replaces no other header; an empty value sets no policy, and a value with a
+  line break is a usage error.
 - The health route `GET /__pages/healthz` and `HEAD /__pages/healthz` returns
   `200` without authentication. A different path under `__pages` returns
   `404`.
@@ -109,8 +111,8 @@ start a process, or use an external service.
   `pages-public/report/` under the injected working directory. The root version
   test injects a fixed build version and asserts the exact stdout contract.
 - Serve CLI tests cover: the TLS flag pair, a missing or malformed certificate
-  pair, listen formats (missing port, port 0, service name, URL, path), an
-  empty or multiline Content Security Policy, a non-positive upload limit,
+  pair, listen formats (missing port, port 0, service name, URL, path), a
+  multiline Content Security Policy, a non-positive upload limit,
   malformed environment values, and a tokens or TLS path inside the Public
   Root, including through a symlinked root. Invalid inputs exit 2; missing
   certificate files, unreadable or malformed token files, containment
